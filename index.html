@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>#ENGENE_mutuals #wanna_connect?</title>
+<meta name="claude:search" content="An anonymous chat site that randomly pairs ENHYPEN fans (ENGENEs) one-on-one. Answer the entry quiz, chat live with a random partner, and press Next to meet someone new. Black background with red accents. A random chat site like Omegle.">
+<style>
+:root,:root[data-theme]{color-scheme:dark;--bg:#000;--ink:#fff;--me:#ff3b30;--meink:#fff;--them:#1c1c1e;--line:#3a3a3c;--pop:#fff}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:17px/1.5 -apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','SF Pro Text','Malgun Gothic',system-ui,sans-serif;word-break:keep-all}
+main{height:100dvh;max-width:680px;margin:auto;padding:16px;display:flex;flex-direction:column;gap:12px}
+[hidden]{display:none!important}
+h1{overflow-wrap:anywhere;font-size:clamp(34px,9vw,52px);line-height:1.1;letter-spacing:-.02em;margin:0;text-wrap:balance;font-weight:700}
+p{margin:0}
+#home{margin:auto 0;display:grid;gap:18px;padding:8px 0}
+fieldset{border:2px solid var(--line);border-radius:6px;padding:16px;margin:0;display:grid;gap:8px;background:var(--them)}
+legend{font-weight:700;font-size:17px;padding:0 6px}
+.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:8px}
+.opt{display:flex;align-items:center;gap:10px;min-height:44px;padding:8px 12px;border:2px solid var(--line);border-radius:4px;cursor:pointer}
+.opt:has(input:checked){border-color:var(--me);background:color-mix(in srgb,var(--me) 14%,transparent)}
+.opt input{width:20px;height:20px;flex:none;accent-color:var(--me)}
+#chat{flex:1;min-height:0;display:flex;flex-direction:column;gap:12px}
+header{display:flex;align-items:center;gap:8px}
+#status{flex:1;font-weight:700}
+#log{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:8px 0}
+.m{max-width:80%;padding:9px 14px;border-radius:6px;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--them);border:1px solid var(--line);align-self:flex-start}
+.m.me{background:var(--me);color:var(--meink);border-color:var(--me);align-self:flex-end}
+.note{align-self:center;font-size:14px;text-align:center}
+form{display:flex;gap:8px}
+input[type=text]{flex:1;font:inherit;padding:10px 16px;border:2px solid var(--line);border-radius:6px;background:var(--them);color:var(--ink)}
+button{font:inherit;font-weight:600;min-height:44px;padding:8px 18px;border:0;border-radius:6px;background:var(--me);color:var(--meink);cursor:pointer;white-space:nowrap}
+button.quiet{background:transparent;color:var(--ink);border:2px solid var(--line)}
+button:disabled,input:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid var(--pop);outline-offset:2px}
+.agree{display:flex;gap:10px;align-items:flex-start}
+.agree input{width:22px;height:22px;flex:none;accent-color:var(--me)}
+p.ban{margin-top:-14px;font-weight:700;color:var(--me)}
+#error,#wrong{background:#2c0b0a;color:#ff6961;border:1px solid #ff3b30;padding:12px;border-radius:4px}
+</style>
+</head>
+<body>
+<main>
+  <p id="error" role="alert" hidden></p>
+  <section id="home">
+    <h1>#ENGENE_mutuals #wanna_connect?</h1>
+    <p>You’ll be matched 1:1 with a random ENGENE. The chat is deleted when either of you leaves. 🫪</p>
+    <p class="ban">No ENHYPEN members allowed. ENGENEs only 💀</p>
+    <fieldset id="quiz">
+      <legend>cuz I want...</legend>
+      <div class="opts" id="opts"></div>
+    </fieldset>
+    <p id="wrong" role="alert" hidden>Wrong! Only ENGENEs can enter.</p>
+    <label class="agree"><input type="checkbox" id="agree"><span>Let’s keep it kind and respectful</span></label>
+    <button id="start" disabled>Find a friend</button>
+  </section>
+  <section id="chat" hidden>
+    <header><span id="status" role="status"></span><button id="stop" class="quiet">Stop</button><button id="next">Next</button></header>
+    <div id="log" aria-live="polite"></div>
+    <form id="form"><input type="text" id="text" maxlength="500" autocomplete="off" aria-label="Message" placeholder="Type a message" disabled><button id="send" disabled>Send</button></form>
+  </section>
+</main>
+<script type="module">
+/* ===== PASTE YOUR FIREBASE CONFIG HERE ===== */
+const firebaseConfig = {
+  apiKey: "AIzaSyAc5-x1f_P0tPjdRczOQzdHH2pQo3V_hlQ",
+  authDomain: "engenefriend.firebaseapp.com",
+  databaseURL: "https://engenefriend-default-rtdb.firebaseio.com",
+  projectId: "engenefriend",
+  appId: "1:1003485683132:web:abccfd868981377b5adfb9"
+};
+/* =========================================== */
+const $ = id => document.getElementById(id);
+const fail = t => { $('error').textContent = t; $('error').hidden = false; };
+const foods = [1, 2, 3, 4, 5, 6].map(n => Array(n).fill('you').join(' '));
+$('opts').innerHTML = foods.map((f, i) => `<label class="opt"><input type="radio" name="q" id="q${i + 1}" value="${i + 1}"><span>${f}</span></label>`).join('');
+let failed = false;
+const pick = () => document.querySelector('input[name=q]:checked');
+const ready = () => { $('start').disabled = failed || !$('agree').checked || !pick(); };
+$('agree').onchange = ready;
+$('opts').onchange = ready;
+
+if (Object.values(firebaseConfig).includes('PASTE_ME')) {
+  fail('Setup needed: paste your Firebase config into index.html.');
+  $('agree').disabled = true;
+} else boot().catch(e => fail('Could not load: ' + e.message));
+
+async function boot() {
+  const V = 'https://www.gstatic.com/firebasejs/10.12.2/';
+  const { initializeApp } = await import(V + 'firebase-app.js');
+  const { getAuth, signInAnonymously } = await import(V + 'firebase-auth.js');
+  const { getDatabase, ref, push, set, remove, runTransaction, onDisconnect, onValue, onChildAdded, serverTimestamp, goOffline, goOnline } = await import(V + 'firebase-database.js');
+
+  const app = initializeApp(firebaseConfig), auth = getAuth(app), db = getDatabase(app);
+  const waiting = ref(db, 'waiting');
+  let uid, gen = 0, mode = 'idle', room = null, subs = [], timer;
+
+  function note(t) { const d = document.createElement('div'); d.className = 'note'; d.textContent = t; $('log').append(d); d.scrollIntoView(); }
+  function show(m) {
+    mode = m;
+    $('home').hidden = m !== 'idle'; $('chat').hidden = m === 'idle';
+    const on = m === 'chat';
+    $('text').disabled = $('send').disabled = !on;
+    $('status').textContent = { search: 'Looking for an ENGENE…', chat: 'Connected', ended: 'They left' }[m] || '';
+    if (on) $('text').focus();
+  }
+  function quiet(p) { return p.catch(() => {}); }
+
+  // Stop listening and delete whatever this visitor left in the database.
+  async function cleanup() {
+    gen++; clearInterval(timer); subs.forEach(f => f()); subs = [];
+    const old = room, wasSearching = mode === 'search'; room = null;
+    if (wasSearching) {
+      await quiet(runTransaction(waiting, c => c === null ? null : c.uid === uid ? null : undefined));
+      await quiet(onDisconnect(waiting).cancel());
+    }
+    if (old) { await quiet(remove(ref(db, 'rooms/' + old))); await quiet(onDisconnect(ref(db, 'rooms/' + old)).cancel()); }
+  }
+
+  // Free the connection slot while nobody is chatting (free plan allows 100 at once).
+  function rest() {
+    const g = gen;
+    setTimeout(() => { if (g === gen && (mode === 'idle' || mode === 'ended')) goOffline(db); }, 300);
+  }
+  async function find() {
+    await cleanup();
+    goOnline(db);
+    const g = gen; $('log').textContent = ''; $('error').hidden = true; show('search');
+    try {
+      if (!uid) uid = (await signInAnonymously(auth)).user.uid;
+      if (g !== gen) return;
+      const rid = push(ref(db, 'rooms')).key; room = rid;
+      await set(ref(db, `rooms/${rid}/a`), uid);
+      if (g !== gen) { quiet(remove(ref(db, 'rooms/' + rid))); return; }
+      await onDisconnect(ref(db, 'rooms/' + rid)).remove();
+      if (g !== gen) return;
+      listen(rid, g);
+      await seek(g);
+      if (g === gen && mode === 'search') timer = setInterval(() => seek(g).catch(() => {}), 4000);
+    } catch (e) { if (g === gen) { await cleanup(); show('idle'); fail('Could not connect: ' + e.message); } }
+  }
+
+  // Claim whoever is waiting, or become the one waiting.
+  let seeking = false;
+  async function seek(g) {
+    if (seeking || g !== gen || mode !== 'search') return;
+    seeking = true;
+    try {
+      const mine = room; let found = null;
+      await onDisconnect(waiting).remove();
+      const r = await runTransaction(waiting, c => {
+        found = null;
+        if (c === null || c.uid === uid) return { uid, room: mine };
+        found = c; return null;
+      });
+      if (g !== gen) {
+        if (r.committed && !found) quiet(runTransaction(waiting, c => c && c.room === mine ? null : undefined));
+        return;
+      }
+      if (!found || !r.committed) return;
+      const rid = found.room;
+      await onDisconnect(waiting).cancel();
+      try { await set(ref(db, `rooms/${rid}/b`), uid); } catch { return; } // they left; the timer retries
+      if (g !== gen || mode !== 'search') { quiet(remove(ref(db, 'rooms/' + rid))); return; }
+      subs.forEach(f => f()); subs = [];
+      quiet(remove(ref(db, 'rooms/' + mine))); quiet(onDisconnect(ref(db, 'rooms/' + mine)).cancel());
+      room = rid;
+      await onDisconnect(ref(db, 'rooms/' + rid)).remove();
+      if (g !== gen) return;
+      matched(); listen(rid, g);
+    } finally { seeking = false; }
+  }
+
+  function matched() {
+    clearInterval(timer); quiet(onDisconnect(waiting).cancel());
+    show('chat'); note('You’re connected with an ENGENE. Say hi!');
+  }
+  function lost(g) {
+    if (g !== gen) return;
+    if (mode === 'search') find();
+    else if (mode === 'chat') { cleanup().then(rest); show('ended'); note('They left. Press Next to meet someone new.'); }
+  }
+  function listen(rid, g) {
+    const at = p => ref(db, `rooms/${rid}/${p}`), end = () => lost(g);
+    subs.push(onValue(at('a'), s => { if (!s.exists()) end(); }, end));
+    subs.push(onValue(at('b'), s => { if (g !== gen || !s.exists() || mode !== 'search') return; matched(); }, end));
+    subs.push(onChildAdded(at('msgs'), s => {
+      if (g !== gen) return;
+      const v = s.val(), d = document.createElement('div');
+      d.className = v.u === uid ? 'm me' : 'm'; d.textContent = v.x;
+      $('log').append(d); d.scrollIntoView();
+    }, end));
+  }
+
+  $('start').onclick = () => {
+    if (pick()?.value !== '6') {
+      failed = true; $('wrong').hidden = false;
+      document.querySelectorAll('#quiz input,#agree').forEach(x => x.disabled = true);
+      ready(); return;
+    }
+    find();
+  };
+  $('next').onclick = find;
+  $('stop').onclick = async () => { await cleanup(); show('idle'); rest(); };
+  $('form').onsubmit = async e => {
+    e.preventDefault();
+    const x = $('text').value.trim();
+    if (!x || mode !== 'chat') return;
+    $('text').value = '';
+    try { await set(push(ref(db, `rooms/${room}/msgs`)), { u: uid, x, t: serverTimestamp() }); }
+    catch { if (mode === 'chat') note('That message didn’t send.'); }
+  };
+}
+</script>
+</body>
+</html>
